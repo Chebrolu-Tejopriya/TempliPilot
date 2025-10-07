@@ -1,12 +1,19 @@
 <!DOCTYPE html>
 <html>
-  <body style="font-family: Inter, sans-serif; padding:16px;">
-    <h3>TempliPilot</h3>
-    <p>Select a component set on canvas first, then pick a variant and apply to your template frame.</p>
+  <body style="font-family: Inter, sans-serif; padding:16px; width:488px;">
+    <h3 style="margin:0 0 6px">TempliPilot</h3>
+    <p style="margin:0 0 12px; color:#555">Select a component set on canvas, search and pick a variant, then apply.</p>
 
-    <button id="loadSetBtn">🔄 Load Selected Component Set</button><br/><br/>
-
-    <div id="variantList" style="margin-top:12px;">No variants loaded.</div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <button id="loadSetBtn">🔄 Load Selected Component Set</button>
+      <input id="search" type="text" placeholder="Search variants" style="flex:1; padding:6px 8px;"/>
+    </div>
+    <div id="variantWrap" style="margin-top:12px;">
+      <details id="variantAcc" open>
+        <summary style="cursor:pointer; user-select:none; font-weight:600;">Variants <span id="count" style="color:#888; font-weight:400"></span></summary>
+        <div id="variantList" style="margin-top:8px; max-height:360px; overflow:auto;">No variants loaded.</div>
+      </details>
+    </div>
 
     <hr style="margin:16px 0;"/>
 
@@ -20,14 +27,59 @@
     <label>Crypto Name:</label><br/>
     <input id="cryptoName" type="text" placeholder="auto from variant" style="width:100%;" readonly/><br/><br/>
 
-    <button id="applyBtn">Apply to Selected Template</button>
+    <button id="applyBtn" style="margin-top:8px; width:100%; padding:10px 12px;">Apply to Selected Template</button>
 
     <script>
       let selectedVariantId = null;
       let inferredCryptoName = '';
+      let allVariants = [];
 
       const loadBtn = document.getElementById('loadSetBtn');
+      const search = document.getElementById('search');
       const variantList = document.getElementById('variantList');
+      const countEl = document.getElementById('count');
+
+      const inferCryptoFromVariantName = (name) => {
+        const firstPair = String(name).split(',')[0];
+        const eqIdx = firstPair.indexOf('=');
+        return eqIdx >= 0 ? firstPair.slice(eqIdx + 1).trim() : firstPair.trim();
+      };
+
+      const renderVariants = () => {
+        const q = search.value.trim().toLowerCase();
+        // LIFO: newest last from Figma → reverse for display
+        const filtered = allVariants
+          .slice().reverse()
+          .filter(v => !q || String(v.name).toLowerCase().includes(q));
+        countEl.textContent = filtered.length ? `(${filtered.length})` : '';
+        if (!filtered.length) {
+          variantList.innerHTML = '<p style="color:#888; margin:8px 0;">No matching variants.</p>';
+          return;
+        }
+        variantList.innerHTML = '';
+        filtered.forEach(variant => {
+          const btn = document.createElement('button');
+          btn.textContent = variant.name;
+          btn.style.display = 'block';
+          btn.style.margin = '4px 0';
+          btn.style.width = '100%';
+          btn.style.textAlign = 'left';
+          btn.style.padding = '6px 8px';
+          btn.style.border = '1px solid #e5e5e5';
+          btn.style.borderRadius = '6px';
+          btn.style.background = selectedVariantId === variant.id ? '#eef6ff' : '#fff';
+          btn.onmouseenter = () => btn.style.background = selectedVariantId === variant.id ? '#e6f0ff' : '#f7f7f7';
+          btn.onmouseleave = () => btn.style.background = selectedVariantId === variant.id ? '#eef6ff' : '#fff';
+          btn.onclick = () => {
+            selectedVariantId = variant.id;
+            inferredCryptoName = inferCryptoFromVariantName(variant.name);
+            document.getElementById('cryptoName').value = inferredCryptoName;
+            parent.postMessage({ pluginMessage: { type: 'selectVariant', variantId: variant.id, variantName: variant.name } }, '*');
+            renderVariants();
+          };
+          variantList.appendChild(btn);
+        });
+      };
 
       // Load variants from selected component set
       loadBtn.onclick = () => {
@@ -51,31 +103,12 @@
             }
             return;
           }
-          variantList.innerHTML = '';
-          msg.variants.forEach(variant => {
-            const btn = document.createElement('button');
-            btn.textContent = variant.name;
-            btn.style.display = 'block';
-            btn.style.margin = '4px 0';
-            btn.onclick = () => {
-              selectedVariantId = variant.id;
-              // Infer crypto name from variant property string: e.g. "Crypto=Bitcoin, Size=Large"
-              const firstPair = String(variant.name).split(',')[0];
-              const eqIdx = firstPair.indexOf('=');
-              inferredCryptoName = eqIdx >= 0 ? firstPair.slice(eqIdx + 1).trim() : firstPair.trim();
-              document.getElementById('cryptoName').value = inferredCryptoName;
-              parent.postMessage({ 
-                pluginMessage: { 
-                  type: 'selectVariant', 
-                  variantId: variant.id, 
-                  variantName: variant.name 
-                } 
-              }, '*');
-            };
-            variantList.appendChild(btn);
-          });
+          allVariants = msg.variants || [];
+          renderVariants();
         }
       };
+
+      search.addEventListener('input', () => renderVariants());
 
       // Apply variant to template frame
       document.getElementById('applyBtn').onclick = () => {
