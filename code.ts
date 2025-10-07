@@ -85,72 +85,26 @@ figma.ui.onmessage =  async (msg: any) => {
       (targetFrame as BaseNode & { name: string }).name = cryptoName;
     } catch {}
 
-    // 2) Replace illustration on the right: prefer a node named "Illustration"; else match same component set; else right-most instance
+    // 2) Swap the specific illustration instance variant: prefer inside a node named "Illustration"; match by component set name
     const componentSet = variantNode.parent && variantNode.parent.type === 'COMPONENT_SET' ? variantNode.parent as ComponentSetNode : null;
     let placedIllustration: InstanceNode | null = null;
-    // Try a node named "Illustration" first (any type)
-    const illustrationNode = (targetFrame as BaseNode & ChildrenMixin).findOne ? (targetFrame as BaseNode & ChildrenMixin).findOne(n => /illustration/i.test(n.name)) as SceneNode | null : null;
-    if (illustrationNode) {
-      const { x, y, rotation } = illustrationNode as any;
-      const width = (illustrationNode as any).width || undefined;
-      const height = (illustrationNode as any).height || undefined;
-      const parent = illustrationNode.parent as (BaseNode & ChildrenMixin) | null;
-      const idx = parent ? parent.children.indexOf(illustrationNode) : -1;
-      const newInstance = variantNode.createInstance();
-      if (parent) parent.insertChild(Math.max(0, idx), newInstance); else figma.currentPage.appendChild(newInstance);
-      if (typeof x === 'number') newInstance.x = x; if (typeof y === 'number') newInstance.y = y; if (typeof rotation === 'number') newInstance.rotation = rotation;
-      if (width && height) { try { newInstance.resizeWithoutConstraints(width, height); } catch {} }
-      illustrationNode.remove();
-      placedIllustration = newInstance;
-    } else if (componentSet) {
-      const candidateInstances = (targetFrame as BaseNode & ChildrenMixin).findAll ? (targetFrame as BaseNode & ChildrenMixin).findAll(n => n.type === 'INSTANCE') as InstanceNode[] : [];
-      const toReplace = candidateInstances.find(inst =>
-        (inst.mainComponent && inst.mainComponent.parent && inst.mainComponent.parent.id === componentSet.id) ||
-        (typeof inst.name === 'string' && (inst.name === componentSet.name || inst.name.includes(componentSet.name)))
-      ) || null;
-      if (toReplace) {
-        const { x, y, rotation, constraints } = toReplace;
-        const { width, height } = toReplace;
-        const parent = toReplace.parent as (BaseNode & ChildrenMixin) | null;
-        const newInstance = variantNode.createInstance();
-        newInstance.x = x; newInstance.y = y; newInstance.rotation = rotation;
-        if (parent) parent.insertChild(parent.children.indexOf(toReplace), newInstance); else figma.currentPage.appendChild(newInstance);
-        try { newInstance.resizeWithoutConstraints(width, height); } catch {}
-        try { (newInstance as any).constraints = constraints; } catch {}
-        toReplace.remove();
-        placedIllustration = newInstance;
-      } else {
-        // If not found, just drop the illustration near the top-right of target (local coords)
-        const newInstance = variantNode.createInstance();
-        if ('appendChild' in targetFrame) {
-          (targetFrame as any).appendChild(newInstance);
-          if ('width' in targetFrame) {
-            newInstance.x = (targetFrame as any).width - newInstance.width - 16;
-            newInstance.y = 16;
-          }
-        } else {
-          figma.currentPage.appendChild(newInstance);
+    // Helper to try swap in a given container scope
+    const trySwapIn = async (scope: BaseNode & ChildrenMixin | null): Promise<InstanceNode | null> => {
+      if (!scope || !componentSet) return null;
+      const instances = scope.findAll((n: SceneNode) => n.type === 'INSTANCE') as InstanceNode[];
+      for (const inst of instances) {
+        const mc = await inst.getMainComponentAsync();
+        const parent = mc && mc.parent;
+        if (parent && parent.type === 'COMPONENT_SET' && (parent as ComponentSetNode).name === (componentSet as ComponentSetNode).name) {
+          inst.swapComponent(variantNode);
+          return inst;
         }
-        placedIllustration = newInstance;
       }
-    }
-    if (!placedIllustration) {
-      // Fallback: replace the right-most instance in the template
-      const instances = (targetFrame as BaseNode & ChildrenMixin).findAll ? (targetFrame as BaseNode & ChildrenMixin).findAll(n => n.type === 'INSTANCE') as InstanceNode[] : [];
-      if (instances.length > 0) {
-        const rightMost = instances.slice().sort((a, b) => (b.x + b.width) - (a.x + a.width))[0];
-        const { x, y, rotation, constraints } = rightMost;
-        const { width, height } = rightMost;
-        const parent = rightMost.parent as (BaseNode & ChildrenMixin) | null;
-        const newInstance = variantNode.createInstance();
-        newInstance.x = x; newInstance.y = y; newInstance.rotation = rotation;
-        if (parent) parent.insertChild(parent.children.indexOf(rightMost), newInstance); else figma.currentPage.appendChild(newInstance);
-        try { newInstance.resizeWithoutConstraints(width, height); } catch {}
-        try { (newInstance as any).constraints = constraints; } catch {}
-        rightMost.remove();
-        placedIllustration = newInstance;
-      }
-    }
+      return null;
+    };
+
+    const illustrationContainer = (targetFrame as BaseNode & ChildrenMixin).findOne ? (targetFrame as BaseNode & ChildrenMixin).findOne((n: SceneNode) => /illustration/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
+    placedIllustration = (await trySwapIn(illustrationContainer)) || (await trySwapIn(targetFrame as any));
 
     // 3) Update text fields: prioritize Text inside a group named "Text Fields"
     const loadAllFonts = async (t: TextNode) => {
