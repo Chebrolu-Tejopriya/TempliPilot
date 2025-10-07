@@ -137,6 +137,7 @@
             <input id="search" type="text" placeholder="Search variants..." />
           </div>
           <div id="variantList">No variants loaded.</div>
+          <div id="selectedSummary" class="info-text" style="margin-top:8px;"></div>
         </div>
       </details>
     </div>
@@ -169,6 +170,16 @@
         const firstPair = String(name).split(',')[0];
         const eqIdx = firstPair.indexOf('=');
         return eqIdx >= 0 ? firstPair.slice(eqIdx + 1).trim() : firstPair.trim();
+      };
+
+      const renderSelectedSummary = () => {
+        const sumEl = document.getElementById('selectedSummary');
+        if (!selectedVariantIds.length) {
+          sumEl.innerHTML = 'Selected: 0';
+          return;
+        }
+        const chips = selectedCryptoNames.map((n, i) => `<span style="display:inline-block; background:#eee; border:1px solid #ddd; padding:2px 6px; border-radius:999px; margin:2px; font-size:12px;">${i+1}. ${n}</span>`).join('');
+        sumEl.innerHTML = `Selected: <b>${selectedVariantIds.length}</b> ${chips}`;
       };
 
       const renderVariants = () => {
@@ -210,6 +221,7 @@
               }
             }
             renderVariants();
+            renderSelectedSummary();
           };
           const btn = document.createElement('button');
           btn.textContent = variant.name;
@@ -223,6 +235,7 @@
           row.appendChild(btn);
           variantList.appendChild(row);
         });
+        renderSelectedSummary();
       };
 
       loadBtn.onclick = () => {
