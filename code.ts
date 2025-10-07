@@ -158,4 +158,80 @@ figma.ui.onmessage =  async (msg: any) => {
     figma.notify('Applied variant and updated crypto name.');
     return;
   }
+
+  if (msg.type === 'applyTemplates') {
+    const { prefixText, cryptoNames, variantIds } = msg as { prefixText: string; cryptoNames: string[]; variantIds: string[] };
+    if (!variantIds || !variantIds.length) { figma.notify('No variants selected.'); return; }
+
+    // Determine frames order: current selection filtered to frames, components, or instances
+    const selection = figma.currentPage.selection;
+    const containers = selection.filter(n => n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE') as (FrameNode | ComponentNode | InstanceNode)[];
+    if (!containers.length) { figma.notify('Select one or more template frames.'); return; }
+
+    // Order left-to-right then top-to-bottom (reading order) or use selection order? We'll use selection order as user intention
+    const orderedTargets = containers;
+
+    const pairs = orderedTargets.map((target, idx) => ({ 
+      target, 
+      variantId: variantIds[idx % variantIds.length], 
+      cryptoName: (cryptoNames && cryptoNames.length ? cryptoNames[idx % cryptoNames.length] : (cryptoNames && (cryptoNames as any)[0])) as string
+    }));
+
+    for (const { target, variantId, cryptoName } of pairs) {
+      await figma.ui.postMessage({ type: 'progress', step: `Applying ${variantId}...` });
+      figma.currentPage.selection = [target];
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await figma.ui.postMessage({ type: 'noop' });
+      await (async () => {
+        await (figma as any).pluginMessage; // no-op placeholder
+      })();
+      // Reuse single-apply by sending ourselves a message
+      await (async () => {
+        const variantNode = await figma.getNodeByIdAsync(variantId);
+        if (!variantNode || variantNode.type !== 'COMPONENT') return;
+        // Inline minimal subset of single-apply: rename + swap + text update
+        try { (target as any).name = cryptoName; } catch {}
+        const componentSet = variantNode.parent && variantNode.parent.type === 'COMPONENT_SET' ? variantNode.parent as ComponentSetNode : null;
+        // Swap inside Illustration
+        const trySwapIn = async (scope: BaseNode & ChildrenMixin | null): Promise<InstanceNode | null> => {
+          if (!scope || !componentSet) return null;
+          const instances = scope.findAll((n: SceneNode) => n.type === 'INSTANCE') as InstanceNode[];
+          for (const inst of instances) {
+            const mc = await inst.getMainComponentAsync();
+            const parent = mc && mc.parent;
+            if (parent && parent.type === 'COMPONENT_SET' && (parent as ComponentSetNode).name === (componentSet as ComponentSetNode).name) {
+              inst.swapComponent(variantNode);
+              return inst;
+            }
+          }
+          return null;
+        };
+        const illustrationContainer = (target as any).findOne ? (target as any).findOne((n: SceneNode) => /illustration/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
+        await trySwapIn(illustrationContainer) || await trySwapIn(target as any);
+
+        const textFieldsGroup = (target as any).findOne ? (target as any).findOne((n: SceneNode) => /text\s*fields/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
+        const allText = (textFieldsGroup && 'findAll' in textFieldsGroup ? (textFieldsGroup as any) : (target as any)).findAll((n: SceneNode) => n.type === 'TEXT') as TextNode[];
+        const visible = allText.filter(t => t.visible !== false);
+        const ordered = visible.slice().sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
+        const firstText = ordered[0];
+        const secondText = ordered[1];
+        const loadAllFonts = async (t: TextNode) => {
+          try {
+            const fontName = t.fontName as FontName | typeof figma.mixed;
+            if (fontName === figma.mixed) {
+              const ranges = t.getRangeAllFontNames(0, t.characters.length) as FontName[];
+              for (const fn of ranges) { await figma.loadFontAsync(fn); }
+            } else {
+              await figma.loadFontAsync(fontName as FontName);
+            }
+          } catch {}
+        };
+        if (firstText) { await loadAllFonts(firstText); try { firstText.characters = prefixText; } catch {} }
+        if (secondText) { await loadAllFonts(secondText); try { secondText.characters = cryptoName; } catch {} }
+      })();
+    }
+
+    figma.notify('Applied variants to selected templates.');
+    return;
+  }
 };

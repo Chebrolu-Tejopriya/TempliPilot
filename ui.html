@@ -1,38 +1,164 @@
 <!DOCTYPE html>
-<html>
-  <body style="font-family: Inter, sans-serif; padding:16px; width:488px;">
-    <h3 style="margin:0 0 6px">TempliPilot</h3>
-    <p style="margin:0 0 12px; color:#555">Select a component set on canvas, search and pick a variant, then apply.</p>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>TempliPilot</title>
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        margin: 0;
+        padding: 16px;
+        width: 480px;
+        background-color: #fafafa;
+        color: #222;
+      }
 
-    <div style="display:flex; gap:8px; align-items:center;">
-      <button id="loadSetBtn">🔄 Load Selected Component Set</button>
-      <input id="search" type="text" placeholder="Search variants" style="flex:1; padding:6px 8px;"/>
-    </div>
-    <div id="variantWrap" style="margin-top:12px;">
+      h3 {
+        margin: 0 0 6px;
+        font-weight: 600;
+      }
+
+      p {
+        margin: 0 0 12px;
+        color: #555;
+        font-size: 13px;
+      }
+
+      button {
+        cursor: pointer;
+        border: none;
+        border-radius: 6px;
+        transition: background 0.2s;
+      }
+
+      #loadSetBtn {
+        padding: 8px 12px;
+        background: #2563eb;
+        color: #fff;
+        font-weight: 500;
+        flex-shrink: 0;
+        margin-bottom: 12px;
+      }
+
+      #variantWrap {
+        margin-top: 0px;
+      }
+
+      details summary {
+        cursor: pointer;
+        font-weight: 600;
+        user-select: none;
+        padding: 4px 0;
+      }
+
+      #variantList {
+        margin-top: 8px;
+        max-height: 300px;
+        overflow-y: auto;
+      }
+
+      .variant-btn {
+        display: block;
+        width: 100%;
+        text-align: left;
+        padding: 6px 10px;
+        margin: 4px 0;
+        border-radius: 6px;
+        border: 1px solid #e5e5e5;
+        background: #fff;
+        font-size: 13px;
+        transition: background 0.15s;
+      }
+
+      .variant-btn:hover {
+        background: #f0f5ff;
+      }
+
+      .variant-btn.selected {
+        background: #eef6ff;
+        border-color: #2563eb;
+      }
+
+      input[type="text"], select {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 6px;
+        border: 1px solid #ccc;
+        font-size: 13px;
+        margin-top: 4px;
+        margin-bottom: 12px;
+      }
+
+      label {
+        font-weight: 500;
+        font-size: 13px;
+      }
+
+      #applyBtn {
+        width: 100%;
+        padding: 10px 12px;
+        background: #10b981;
+        color: #fff;
+        font-weight: 500;
+        font-size: 14px;
+        border-radius: 6px;
+        margin-top: 8px;
+        transition: background 0.2s;
+      }
+
+      #applyBtn:hover {
+        background: #0f9e6e;
+      }
+
+      .info-text {
+        color: #888;
+        font-size: 12px;
+        margin-top: 6px;
+      }
+
+      #searchWrapper {
+        margin-bottom: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <h3>TempliPilot</h3>
+    <p>Select a component set on canvas, pick a variant, then apply it to your template frame.</p>
+
+    <button id="loadSetBtn">🔄 Load Selected Component Set</button>
+
+    <div id="variantWrap">
       <details id="variantAcc" open>
-        <summary style="cursor:pointer; user-select:none; font-weight:600;">Variants <span id="count" style="color:#888; font-weight:400"></span></summary>
-        <div id="variantList" style="margin-top:8px; max-height:360px; overflow:auto;">No variants loaded.</div>
+        <summary style="font-weight:600; cursor:pointer;">
+          Variants <span id="count" class="info-text"></span>
+        </summary>
+        <div id="variantContent" style="margin-top:8px;">
+          <div id="searchWrapper">
+            <input id="search" type="text" placeholder="Search variants..." />
+          </div>
+          <div id="variantList">No variants loaded.</div>
+        </div>
       </details>
     </div>
 
-    <hr style="margin:16px 0;"/>
-
-    <label>Prefix:</label><br/>
+    <label for="prefix">Prefix:</label>
     <select id="prefix">
       <option value="How to buy">How to buy</option>
       <option value="How to mine">How to mine</option>
       <option value="How to stake">How to stake</option>
-    </select><br/><br/>
+    </select>
 
-    <label>Crypto Name:</label><br/>
-    <input id="cryptoName" type="text" placeholder="auto from variant" style="width:100%;" readonly/><br/><br/>
+    <label for="cryptoName">Crypto Name:</label>
+    <input id="cryptoName" type="text" placeholder="auto from variant" readonly />
 
-    <button id="applyBtn" style="margin-top:8px; width:100%; padding:10px 12px;">Apply to Selected Template</button>
+    <button id="applyBtn">Apply to Selected Template</button>
 
     <script>
       let selectedVariantId = null;
       let inferredCryptoName = '';
       let allVariants = [];
+      let selectedVariantIds = [];
+      let selectedCryptoNames = [];
 
       const loadBtn = document.getElementById('loadSetBtn');
       const search = document.getElementById('search');
@@ -47,60 +173,70 @@
 
       const renderVariants = () => {
         const q = search.value.trim().toLowerCase();
-        // LIFO: newest last from Figma → reverse for display
         const filtered = allVariants
-          .slice().reverse()
-          .filter(v => !q || String(v.name).toLowerCase().includes(q));
+          .slice().reverse() // LIFO
+          .filter(v => !q || v.name.toLowerCase().includes(q));
+
         countEl.textContent = filtered.length ? `(${filtered.length})` : '';
+
         if (!filtered.length) {
           variantList.innerHTML = '<p style="color:#888; margin:8px 0;">No matching variants.</p>';
           return;
         }
+
         variantList.innerHTML = '';
         filtered.forEach(variant => {
-          const btn = document.createElement('button');
-          btn.textContent = variant.name;
-          btn.style.display = 'block';
-          btn.style.margin = '4px 0';
-          btn.style.width = '100%';
-          btn.style.textAlign = 'left';
-          btn.style.padding = '6px 8px';
-          btn.style.border = '1px solid #e5e5e5';
-          btn.style.borderRadius = '6px';
-          btn.style.background = selectedVariantId === variant.id ? '#eef6ff' : '#fff';
-          btn.onmouseenter = () => btn.style.background = selectedVariantId === variant.id ? '#e6f0ff' : '#f7f7f7';
-          btn.onmouseleave = () => btn.style.background = selectedVariantId === variant.id ? '#eef6ff' : '#fff';
-          btn.onclick = () => {
-            selectedVariantId = variant.id;
-            inferredCryptoName = inferCryptoFromVariantName(variant.name);
-            document.getElementById('cryptoName').value = inferredCryptoName;
-            parent.postMessage({ pluginMessage: { type: 'selectVariant', variantId: variant.id, variantName: variant.name } }, '*');
+          const row = document.createElement('div');
+          const cb = document.createElement('input');
+          cb.type = 'checkbox';
+          cb.style.marginRight = '8px';
+          cb.checked = selectedVariantIds.includes(variant.id);
+          cb.onchange = () => {
+            if (cb.checked) {
+              if (!selectedVariantIds.includes(variant.id)) {
+                selectedVariantIds.push(variant.id);
+                const inferred = inferCryptoFromVariantName(variant.name);
+                selectedCryptoNames.push(inferred);
+              }
+              selectedVariantId = variant.id;
+              inferredCryptoName = inferCryptoFromVariantName(variant.name);
+              document.getElementById('cryptoName').value = inferredCryptoName;
+              parent.postMessage({ pluginMessage: { type: 'selectVariant', variantId: variant.id, variantName: variant.name } }, '*');
+            } else {
+              const idx = selectedVariantIds.indexOf(variant.id);
+              if (idx !== -1) {
+                selectedVariantIds.splice(idx, 1);
+                selectedCryptoNames.splice(idx, 1);
+              }
+            }
             renderVariants();
           };
-          variantList.appendChild(btn);
+          const btn = document.createElement('button');
+          btn.textContent = variant.name;
+          btn.className = 'variant-btn';
+          if (selectedVariantId === variant.id) btn.classList.add('selected');
+          btn.style.display = 'inline-block';
+          btn.style.width = 'calc(100% - 26px)';
+          btn.style.verticalAlign = 'middle';
+          btn.onclick = () => { cb.checked = !cb.checked; cb.onchange(); };
+          row.appendChild(cb);
+          row.appendChild(btn);
+          variantList.appendChild(row);
         });
       };
 
-      // Load variants from selected component set
       loadBtn.onclick = () => {
-        variantList.innerHTML = '<p>Loading variants from selected component set...</p>';
+        variantList.innerHTML = '<p class="info-text">Loading variants from selected component set...</p>';
         setTimeout(() => {
           parent.postMessage({ pluginMessage: { type: 'loadSelectedSet' } }, '*');
         }, 50);
       };
 
-      // Receive variants from Figma
       window.onmessage = (event) => {
         const msg = event.data.pluginMessage;
         if (msg.type === 'componentVariants') {
           if (!msg.variants || msg.variants.length === 0) {
-            if (msg.reason === 'no-component-set') {
-              variantList.innerHTML = '<p style="color:#b00">No component set found from selection.</p>';
-            } else if (msg.reason === 'no-variants') {
-              variantList.innerHTML = '<p style="color:#b00">Selected component set has no variants.</p>';
-            } else {
-              variantList.innerHTML = '<p>No variants loaded.</p>';
-            }
+            variantList.innerHTML = '<p style="color:#b00;">No variants found.</p>';
             return;
           }
           allVariants = msg.variants || [];
@@ -110,15 +246,16 @@
 
       search.addEventListener('input', () => renderVariants());
 
-      // Apply variant to template frame
       document.getElementById('applyBtn').onclick = () => {
         const prefixText = document.getElementById('prefix').value;
         const cryptoName = (document.getElementById('cryptoName').value || inferredCryptoName).trim();
-        if (!selectedVariantId) {
-          alert('Please select a variant first.');
+        const ids = selectedVariantIds.length ? selectedVariantIds : (selectedVariantId ? [selectedVariantId] : []);
+        const cryptoNames = selectedVariantIds.length ? selectedCryptoNames : (selectedVariantId ? [cryptoName] : []);
+        if (!ids.length) {
+          alert('Please select at least one variant.');
           return;
         }
-        parent.postMessage({ pluginMessage: { type: 'applyTemplate', prefixText, cryptoName, variantId: selectedVariantId } }, '*');
+        parent.postMessage({ pluginMessage: { type: 'applyTemplates', prefixText, cryptoNames, variantIds: ids } }, '*');
       };
     </script>
   </body>
