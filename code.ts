@@ -165,10 +165,30 @@ figma.ui.onmessage =  async (msg: any) => {
 
     // Determine frames order: current selection filtered to frames, components, or instances
     const selection = figma.currentPage.selection;
-    const containers = selection.filter(n => n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE') as (FrameNode | ComponentNode | InstanceNode)[];
+    let containers = selection.filter(n => n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE') as (FrameNode | ComponentNode | InstanceNode)[];
     if (!containers.length) { figma.notify('Select one or more template frames.'); return; }
 
-    // Order left-to-right then top-to-bottom (reading order) or use selection order? We'll use selection order as user intention
+    // If only one template selected but multiple variants, duplicate the template
+    if (containers.length === 1 && variantIds.length > 1) {
+      const base = containers[0];
+      const parent = (base.parent && 'appendChild' in base.parent) ? (base.parent as unknown as ChildrenMixin & BaseNode) : null;
+      const gap = 40;
+      const baseWidth = (base as any).width || 0;
+      const baseX = (base as any).x || 0;
+      const baseY = (base as any).y || 0;
+      const duplicates: (FrameNode | ComponentNode | InstanceNode)[] = [];
+      for (let i = 1; i < variantIds.length; i++) {
+        const dup = (base as any).clone() as FrameNode | ComponentNode | InstanceNode;
+        if (parent) parent.appendChild(dup);
+        // Position duplicates to the right
+        try { (dup as any).x = baseX + i * (baseWidth + gap); (dup as any).y = baseY; } catch {}
+        duplicates.push(dup);
+      }
+      containers = [base, ...duplicates];
+      figma.currentPage.selection = containers;
+    }
+
+    // Use selection order as the intended mapping order
     const orderedTargets = containers;
 
     const pairs = orderedTargets.map((target, idx) => ({ 

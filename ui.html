@@ -165,6 +165,8 @@
       const search = document.getElementById('search');
       const variantList = document.getElementById('variantList');
       const countEl = document.getElementById('count');
+      const dropdownBtn = document.getElementById('variantDropdownBtn');
+      const panel = document.getElementById('variantPanel');
 
       const inferCryptoFromVariantName = (name) => {
         const firstPair = String(name).split(',')[0];
@@ -254,6 +256,10 @@
           }
           allVariants = msg.variants || [];
           renderVariants();
+          // Auto-open the dropdown when variants load so selection is obvious
+          panel.style.display = 'block';
+          countEl.textContent = `(${allVariants.length})`;
+          dropdownBtn.innerText = `Choose variants`;
         }
       };
 
