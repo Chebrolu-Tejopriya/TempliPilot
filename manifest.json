@@ -1,0 +1,18 @@
+{
+  "name": "TempliPilot",
+  "id": "1557382263857591876",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "networkAccess": { "allowedDomains": ["none"] },
+  "relaunchButtons": [
+    {
+      "command": "open",
+      "name": "Open TempliPilot"
+    }
+  ],
+  "capabilities": [],
+  "enableProposedApi": false
+}

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html>
+  <body style="font-family: Inter, sans-serif; padding:16px;">
+    <h3>TempliPilot</h3>
+    <p>Select a component set on canvas first, then pick a variant and apply to your template frame.</p>
+
+    <button id="loadSetBtn">🔄 Load Selected Component Set</button><br/><br/>
+
+    <div id="variantList" style="margin-top:12px;">No variants loaded.</div>
+
+    <hr style="margin:16px 0;"/>
+
+    <label>Prefix:</label><br/>
+    <select id="prefix">
+      <option value="How to buy">How to buy</option>
+      <option value="How to mine">How to mine</option>
+      <option value="How to stake">How to stake</option>
+    </select><br/><br/>
+
+    <label>Crypto Name:</label><br/>
+    <input id="cryptoName" type="text" placeholder="auto from variant" style="width:100%;" readonly/><br/><br/>
+
+    <button id="applyBtn">Apply to Selected Template</button>
+
+    <script>
+      let selectedVariantId = null;
+      let inferredCryptoName = '';
+
+      const loadBtn = document.getElementById('loadSetBtn');
+      const variantList = document.getElementById('variantList');
+
+      // Load variants from selected component set
+      loadBtn.onclick = () => {
+        variantList.innerHTML = '<p>Loading variants from selected component set...</p>';
+        setTimeout(() => {
+          parent.postMessage({ pluginMessage: { type: 'loadSelectedSet' } }, '*');
+        }, 50);
+      };
+
+      // Receive variants from Figma
+      window.onmessage = (event) => {
+        const msg = event.data.pluginMessage;
+        if (msg.type === 'componentVariants') {
+          if (!msg.variants || msg.variants.length === 0) {
+            if (msg.reason === 'no-component-set') {
+              variantList.innerHTML = '<p style="color:#b00">No component set found from selection.</p>';
+            } else if (msg.reason === 'no-variants') {
+              variantList.innerHTML = '<p style="color:#b00">Selected component set has no variants.</p>';
+            } else {
+              variantList.innerHTML = '<p>No variants loaded.</p>';
+            }
+            return;
+          }
+          variantList.innerHTML = '';
+          msg.variants.forEach(variant => {
+            const btn = document.createElement('button');
+            btn.textContent = variant.name;
+            btn.style.display = 'block';
+            btn.style.margin = '4px 0';
+            btn.onclick = () => {
+              selectedVariantId = variant.id;
+              // Infer crypto name from variant property string: e.g. "Crypto=Bitcoin, Size=Large"
+              const firstPair = String(variant.name).split(',')[0];
+              const eqIdx = firstPair.indexOf('=');
+              inferredCryptoName = eqIdx >= 0 ? firstPair.slice(eqIdx + 1).trim() : firstPair.trim();
+              document.getElementById('cryptoName').value = inferredCryptoName;
+              parent.postMessage({ 
+                pluginMessage: { 
+                  type: 'selectVariant', 
+                  variantId: variant.id, 
+                  variantName: variant.name 
+                } 
+              }, '*');
+            };
+            variantList.appendChild(btn);
+          });
+        }
+      };
+
+      // Apply variant to template frame
+      document.getElementById('applyBtn').onclick = () => {
+        const prefixText = document.getElementById('prefix').value;
+        const cryptoName = (document.getElementById('cryptoName').value || inferredCryptoName).trim();
+        if (!selectedVariantId) {
+          alert('Please select a variant first.');
+          return;
+        }
+        parent.postMessage({ pluginMessage: { type: 'applyTemplate', prefixText, cryptoName, variantId: selectedVariantId } }, '*');
+      };
+    </script>
+  </body>
+</html>
