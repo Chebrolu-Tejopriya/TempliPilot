@@ -64,7 +64,6 @@ figma.ui.onmessage = async (msg: any) => {
       return;
     }
 
-    // Find a selected frame to treat as the template destination (climb up if needed)
     const selection = figma.currentPage.selection;
     const isContainer = (n: SceneNode | null) => !!n && (n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE');
     const climbToContainer = (n: SceneNode | null): FrameNode | ComponentNode | InstanceNode | null => {
@@ -80,15 +79,11 @@ figma.ui.onmessage = async (msg: any) => {
       return;
     }
 
-    // 1) Rename the template frame/component/instance to the crypto name
-    try {
-      (targetFrame as BaseNode & { name: string }).name = cryptoName;
-    } catch { }
+    try { (targetFrame as BaseNode & { name: string }).name = cryptoName; } catch { }
 
-    // 2) Swap the specific illustration instance variant: prefer inside a node named "Illustration"; match by component set name
     const componentSet = variantNode.parent && variantNode.parent.type === 'COMPONENT_SET' ? variantNode.parent as ComponentSetNode : null;
     let placedIllustration: InstanceNode | null = null;
-    // Helper to try swap in a given container scope
+
     const trySwapIn = async (scope: BaseNode & ChildrenMixin | null): Promise<InstanceNode | null> => {
       if (!scope || !componentSet) return null;
       const instances = scope.findAll((n: SceneNode) => n.type === 'INSTANCE') as InstanceNode[];
@@ -106,7 +101,6 @@ figma.ui.onmessage = async (msg: any) => {
     const illustrationContainer = (targetFrame as BaseNode & ChildrenMixin).findOne ? (targetFrame as BaseNode & ChildrenMixin).findOne((n: SceneNode) => /illustration/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
     placedIllustration = (await trySwapIn(illustrationContainer)) || (await trySwapIn(targetFrame as any));
 
-    // 3) Update text fields: prioritize Text inside a group named "Text Fields"
     const loadAllFonts = async (t: TextNode) => {
       try {
         const fontName = t.fontName as FontName | typeof figma.mixed;
@@ -118,27 +112,22 @@ figma.ui.onmessage = async (msg: any) => {
         }
       } catch { }
     };
+
     const allText = (targetFrame as BaseNode & ChildrenMixin).findAll ? (targetFrame as BaseNode & ChildrenMixin).findAll(n => n.type === 'TEXT') as TextNode[] : [];
-    const visibleText = allText.filter(t => (t.visible !== false));
-    // Scope to Text Fields group if it exists
+    const visibleText = allText.filter(t => t.visible !== false);
     const textFieldsGroup = (targetFrame as BaseNode & ChildrenMixin).findOne ? (targetFrame as BaseNode & ChildrenMixin).findOne(n => /text\s*fields/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
     const scopedText = textFieldsGroup && 'findAll' in textFieldsGroup ? (textFieldsGroup as any).findAll((n: SceneNode) => n.type === 'TEXT') as TextNode[] : visibleText;
-    // Prefer direct content matches first
-    let prefixNode: TextNode | undefined = scopedText.find(t => t.characters.trim() === 'How to buy')
-      || scopedText.find(t => t.characters.trim() === 'How to mine')
-      || scopedText.find(t => t.characters.trim() === 'How to stake');
+
+    let prefixNode: TextNode | undefined = scopedText.find(t => t.characters.trim() === 'How to buy') || scopedText.find(t => t.characters.trim() === 'How to mine') || scopedText.find(t => t.characters.trim() === 'How to stake');
     let cryptoNode: TextNode | undefined = scopedText.find(t => /^\w+\??$/.test(t.characters.trim())) || scopedText.find(t => t.characters.trim() === 'Walrus');
 
-    // If still not found, use layer name hints
     const byName = (rx: RegExp) => scopedText.find(t => rx.test(t.name));
     if (!prefixNode) prefixNode = byName(/prefix|heading|title/i);
     if (!cryptoNode) cryptoNode = byName(/crypto|name|coin|token/i);
-    // If not found, use first by visual order
+
     const ordered = scopedText.slice().sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
     if (!prefixNode) prefixNode = ordered[0];
-    // Crypto node: prefer by layer name, else the next by visual order not equal to prefix
     if (!cryptoNode) cryptoNode = ordered.find(t => t !== prefixNode);
-    // As last resort, choose the largest non-prefix
     if (!cryptoNode) {
       const sized = await Promise.all(visibleText.map(async t => {
         let size = 0; try { const f = t.fontSize as number; size = typeof f === 'number' ? f : 0; } catch { }
@@ -146,16 +135,31 @@ figma.ui.onmessage = async (msg: any) => {
       }));
       cryptoNode = sized.filter(s => s.t !== prefixNode).sort((a, b) => b.size - a.size)[0]?.t;
     }
-    if (prefixNode) { await loadAllFonts(prefixNode); try { prefixNode.characters = prefixText; } catch { } }
-    if (cryptoNode) { await loadAllFonts(cryptoNode); try { cryptoNode.characters = cryptoName; } catch { } }
 
-    // Diagnostics to help verify behavior quickly
-    figma.notify(`Updated: name, text=${Boolean(prefixNode && cryptoNode)} (${prefixNode?.name || 'n/a'} -> ${cryptoNode?.name || 'n/a'}), illustration=${Boolean(placedIllustration)} | textCount=${allText.length}`);
+    const DEFAULT_FONT_SIZE_PREFIX = 64;
+    const DEFAULT_FONT_SIZE_CRYPTO = 64;
 
-    const focusNode = (placedIllustration as SceneNode | null) || (cryptoNode as unknown as SceneNode | null) || (targetFrame as SceneNode);
-    figma.currentPage.selection = [focusNode as SceneNode];
-    figma.viewport.scrollAndZoomIntoView([focusNode as SceneNode]);
+    if (prefixNode) {
+      await loadAllFonts(prefixNode);
+      try {
+        prefixNode.characters = prefixText;
+        prefixNode.fontSize = cryptoName.length > 17 ? 50 : DEFAULT_FONT_SIZE_PREFIX;
+        prefixNode.letterSpacing = { value: 0, unit: 'PIXELS' };
+      } catch { }
+    }
+
+    if (cryptoNode) {
+      await loadAllFonts(cryptoNode);
+      try {
+        cryptoNode.characters = cryptoName.endsWith('?') ? cryptoName : cryptoName + '?';
+        cryptoNode.fontSize = cryptoName.length > 17 ? 50 : DEFAULT_FONT_SIZE_CRYPTO;
+        cryptoNode.letterSpacing = { value: 0, unit: 'PIXELS' };
+      } catch { }
+    }
+
     figma.notify('Applied variant and updated crypto name.');
+    figma.currentPage.selection = [(placedIllustration || cryptoNode || targetFrame) as SceneNode];
+    figma.viewport.scrollAndZoomIntoView([figma.currentPage.selection[0]]);
     return;
   }
 
@@ -163,12 +167,9 @@ figma.ui.onmessage = async (msg: any) => {
     const { prefixText, cryptoNames, variantIds } = msg as { prefixText: string; cryptoNames: string[]; variantIds: string[] };
     if (!variantIds || !variantIds.length) { figma.notify('No variants selected.'); return; }
 
-    // Determine frames order: current selection filtered to frames, components, or instances
-    const selection = figma.currentPage.selection;
-    let containers = selection.filter(n => n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE') as (FrameNode | ComponentNode | InstanceNode)[];
+    let containers = figma.currentPage.selection.filter(n => n.type === 'FRAME' || n.type === 'COMPONENT' || n.type === 'INSTANCE') as (FrameNode | ComponentNode | InstanceNode)[];
     if (!containers.length) { figma.notify('Select one or more template frames.'); return; }
 
-    // If only one template selected but multiple variants, duplicate the template
     if (containers.length === 1 && variantIds.length > 1) {
       const base = containers[0];
       const parent = (base.parent && 'appendChild' in base.parent) ? (base.parent as unknown as ChildrenMixin & BaseNode) : null;
@@ -180,7 +181,6 @@ figma.ui.onmessage = async (msg: any) => {
       for (let i = 1; i < variantIds.length; i++) {
         const dup = (base as any).clone() as FrameNode | ComponentNode | InstanceNode;
         if (parent) parent.appendChild(dup);
-        // Position duplicates to the right
         try { (dup as any).x = baseX + i * (baseWidth + gap); (dup as any).y = baseY; } catch { }
         duplicates.push(dup);
       }
@@ -188,110 +188,82 @@ figma.ui.onmessage = async (msg: any) => {
       figma.currentPage.selection = containers;
     }
 
-    // Use selection order as the intended mapping order
     const orderedTargets = containers;
-
     const pairs = orderedTargets.map((target, idx) => ({
       target,
       variantId: variantIds[idx % variantIds.length],
-      cryptoName: (cryptoNames && cryptoNames.length ? cryptoNames[idx % cryptoNames.length] : (cryptoNames && (cryptoNames as any)[0])) as string
+      cryptoName: cryptoNames && cryptoNames.length ? cryptoNames[idx % cryptoNames.length] : cryptoNames[0]
     }));
 
     for (const { target, variantId, cryptoName } of pairs) {
-      await figma.ui.postMessage({ type: 'progress', step: `Applying ${variantId}...` });
       figma.currentPage.selection = [target];
       await new Promise(resolve => setTimeout(resolve, 0));
-      await figma.ui.postMessage({ type: 'noop' });
-      await (async () => {
-        await (figma as any).pluginMessage; // no-op placeholder
-      })();
-      // Reuse single-apply by sending ourselves a message
-      await (async () => {
-        const variantNode = await figma.getNodeByIdAsync(variantId);
-        if (!variantNode || variantNode.type !== 'COMPONENT') return;
-        // Inline minimal subset of single-apply: rename + swap + text update
-        try { (target as any).name = cryptoName; } catch { }
-        const componentSet = variantNode.parent && variantNode.parent.type === 'COMPONENT_SET' ? variantNode.parent as ComponentSetNode : null;
-        // Swap inside Illustration
-        const trySwapIn = async (scope: BaseNode & ChildrenMixin | null): Promise<InstanceNode | null> => {
-          if (!scope || !componentSet) return null;
-          const instances = scope.findAll((n: SceneNode) => n.type === 'INSTANCE') as InstanceNode[];
-          for (const inst of instances) {
-            const mc = await inst.getMainComponentAsync();
-            const parent = mc && mc.parent;
-            if (parent && parent.type === 'COMPONENT_SET' && (parent as ComponentSetNode).name === (componentSet as ComponentSetNode).name) {
-              inst.swapComponent(variantNode);
-              return inst;
-            }
-          }
-          return null;
-        };
-        const illustrationContainer = (target as any).findOne ? (target as any).findOne((n: SceneNode) => /illustration/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
-        await trySwapIn(illustrationContainer) || await trySwapIn(target as any);
 
-        const textFieldsGroup = (target as any).findOne ? (target as any).findOne((n: SceneNode) => /text\s*fields/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
-        const allText = (textFieldsGroup && 'findAll' in textFieldsGroup ? (textFieldsGroup as any) : (target as any)).findAll((n: SceneNode) => n.type === 'TEXT') as TextNode[];
-        const visible = allText.filter(t => t.visible !== false);
-        const ordered = visible.slice().sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
-        const firstText = ordered[0];
-        const secondText = ordered[1];
-        const loadAllFonts = async (t: TextNode) => {
-          try {
-            const fontName = t.fontName as FontName | typeof figma.mixed;
-            if (fontName === figma.mixed) {
-              const ranges = t.getRangeAllFontNames(0, t.characters.length) as FontName[];
-              for (const fn of ranges) { await figma.loadFontAsync(fn); }
-            } else {
-              await figma.loadFontAsync(fontName as FontName);
-            }
-          } catch { }
-        };
-        if (firstText) { 
-          await loadAllFonts(firstText); 
-          try { 
-            firstText.characters = prefixText; 
-            // If crypto name is longer than 17 chars, set font size to 50px and letter spacing to 0
-            if (cryptoName.length > 17) {
-              try { 
-                firstText.fontSize = 50;
-                firstText.letterSpacing = { value: 0, unit: 'PIXELS' };
-              } catch {}
-            } else {
-              // For shorter names, also set letter spacing to 0
-              try { 
-                firstText.letterSpacing = { value: 0, unit: 'PIXELS' };
-              } catch {}
-            }
-          } catch { } 
+      const variantNode = await figma.getNodeByIdAsync(variantId);
+      if (!variantNode || variantNode.type !== 'COMPONENT') continue;
+
+      try { (target as any).name = cryptoName; } catch { }
+
+      const componentSet = variantNode.parent && variantNode.parent.type === 'COMPONENT_SET' ? variantNode.parent as ComponentSetNode : null;
+      const trySwapIn = async (scope: BaseNode & ChildrenMixin | null): Promise<InstanceNode | null> => {
+        if (!scope || !componentSet) return null;
+        const instances = scope.findAll((n: SceneNode) => n.type === 'INSTANCE') as InstanceNode[];
+        for (const inst of instances) {
+          const mc = await inst.getMainComponentAsync();
+          const parent = mc && mc.parent;
+          if (parent && parent.type === 'COMPONENT_SET' && (parent as ComponentSetNode).name === (componentSet as ComponentSetNode).name) {
+            inst.swapComponent(variantNode);
+            return inst;
+          }
         }
-        if (secondText) { 
-          await loadAllFonts(secondText); 
-          try { 
-            secondText.characters = cryptoName; 
-            // If crypto name is longer than 17 chars, set font size to 50px and letter spacing to 0
-            if (cryptoName.length > 17) {
-              try { 
-                secondText.fontSize = 50;
-                secondText.letterSpacing = { value: 0, unit: 'PIXELS' };
-              } catch {}
-            } else {
-              // For shorter names, also set letter spacing to 0
-              try { 
-                secondText.letterSpacing = { value: 0, unit: 'PIXELS' };
-              } catch {}
-            }
-          } catch { } 
-        }
-      })();
+        return null;
+      };
+
+      const illustrationContainer = (target as any).findOne ? (target as any).findOne((n: SceneNode) => /illustration/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
+      await trySwapIn(illustrationContainer) || await trySwapIn(target as any);
+
+      const textFieldsGroup = (target as any).findOne ? (target as any).findOne((n: SceneNode) => /text\s*fields/i.test(n.name)) as (BaseNode & ChildrenMixin | null) : null;
+      const allText = (textFieldsGroup && 'findAll' in textFieldsGroup ? (textFieldsGroup as any) : (target as any)).findAll((n: SceneNode) => n.type === 'TEXT') as TextNode[];
+      const visible = allText.filter(t => t.visible !== false);
+      const ordered = visible.slice().sort((a, b) => (a.y === b.y ? a.x - b.x : a.y - b.y));
+      const firstText = ordered[0];
+      const secondText = ordered[1];
+
+      const loadAllFonts = async (t: TextNode) => {
+        try {
+          const fontName = t.fontName as FontName | typeof figma.mixed;
+          if (fontName === figma.mixed) {
+            const ranges = t.getRangeAllFontNames(0, t.characters.length) as FontName[];
+            for (const fn of ranges) { await figma.loadFontAsync(fn); }
+          } else {
+            await figma.loadFontAsync(fontName as FontName);
+          }
+        } catch { }
+      };
+
+      const DEFAULT_FONT_SIZE_PREFIX = 64;
+      const DEFAULT_FONT_SIZE_CRYPTO = 64;
+
+      if (firstText) {
+        await loadAllFonts(firstText);
+        try {
+          firstText.characters = prefixText;
+          firstText.fontSize = cryptoName.length > 17 ? 50 : DEFAULT_FONT_SIZE_PREFIX;
+          firstText.letterSpacing = { value: 0, unit: 'PIXELS' };
+        } catch { }
+      }
+
+      if (secondText) {
+        await loadAllFonts(secondText);
+        try {
+          secondText.characters = cryptoName.endsWith('?') ? cryptoName : cryptoName + '?';
+          secondText.fontSize = cryptoName.length > 17 ? 50 : DEFAULT_FONT_SIZE_CRYPTO;
+          secondText.letterSpacing = { value: 0, unit: 'PIXELS' };
+        } catch { }
+      }
     }
 
-    if (pairs.length === 1) {
-      figma.notify('Applied variant to template.');
-    } else {
-      figma.notify(`Applied variants to ${pairs.length} templates.`);
-    } 
+    figma.notify(pairs.length === 1 ? 'Applied variant to template.' : `Applied variants to ${pairs.length} templates.`);
     figma.ui.postMessage({ type: 'appliedCount', count: pairs.length });
-    return;
-
   }
 };
