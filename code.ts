@@ -246,8 +246,42 @@ figma.ui.onmessage = async (msg: any) => {
             }
           } catch { }
         };
-        if (firstText) { await loadAllFonts(firstText); try { firstText.characters = prefixText; } catch { } }
-        if (secondText) { await loadAllFonts(secondText); try { secondText.characters = cryptoName; } catch { } }
+        if (firstText) { 
+          await loadAllFonts(firstText); 
+          try { 
+            firstText.characters = prefixText; 
+            // If crypto name is longer than 17 chars, set font size to 50px and letter spacing to 0
+            if (cryptoName.length > 17) {
+              try { 
+                firstText.fontSize = 50;
+                firstText.letterSpacing = { value: 0, unit: 'PIXELS' };
+              } catch {}
+            } else {
+              // For shorter names, also set letter spacing to 0
+              try { 
+                firstText.letterSpacing = { value: 0, unit: 'PIXELS' };
+              } catch {}
+            }
+          } catch { } 
+        }
+        if (secondText) { 
+          await loadAllFonts(secondText); 
+          try { 
+            secondText.characters = cryptoName; 
+            // If crypto name is longer than 17 chars, set font size to 50px and letter spacing to 0
+            if (cryptoName.length > 17) {
+              try { 
+                secondText.fontSize = 50;
+                secondText.letterSpacing = { value: 0, unit: 'PIXELS' };
+              } catch {}
+            } else {
+              // For shorter names, also set letter spacing to 0
+              try { 
+                secondText.letterSpacing = { value: 0, unit: 'PIXELS' };
+              } catch {}
+            }
+          } catch { } 
+        }
       })();
     }
 
