@@ -7,139 +7,164 @@
       body {
         font-family: "Inter", sans-serif;
         margin: 0;
-        padding: 16px;
+        padding: 20px;
         width: 480px;
-        background-color: #fafafa;
-        color: #222;
+        background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
+        color: #1f2937;
       }
 
       h3 {
-        margin: 0 0 6px;
-        font-weight: 600;
+        margin: 0 0 8px;
+        font-weight: 700;
+        font-size: 18px;
       }
 
       p {
-        margin: 0 0 12px;
-        color: #555;
+        margin: 0 0 16px;
+        color: #6b7280;
         font-size: 13px;
       }
 
       button {
         cursor: pointer;
         border: none;
-        border-radius: 6px;
-        transition: background 0.2s;
+        border-radius: 8px;
+        transition: all 0.2s;
+        font-family: inherit;
       }
 
       #loadSetBtn {
-        padding: 8px 12px;
+        padding: 10px 14px;
         background: #2563eb;
         color: #fff;
         font-weight: 500;
-        flex-shrink: 0;
-        margin-bottom: 12px;
+        width: 100%;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
       }
 
-      #variantWrap {
-        margin-top: 0px;
+      #loadSetBtn.loading {
+        background: #9ca3af;
+        cursor: not-allowed;
       }
 
-      details summary {
-        cursor: pointer;
-        font-weight: 600;
-        user-select: none;
-        padding: 4px 0;
+      #loadSetBtn.loaded {
+        background: #10b981;
+      }
+
+      #variantCard {
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 10px;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+        padding: 12px 14px;
+        margin-bottom: 16px;
       }
 
       #variantList {
         margin-top: 8px;
-        max-height: 300px;
+        max-height: 280px;
         overflow-y: auto;
       }
 
-      .variant-btn {
-        display: block;
-        width: 100%;
-        text-align: left;
-        padding: 6px 10px;
-        margin: 4px 0;
+      #variantList::-webkit-scrollbar {
+        width: 6px;
+      }
+
+      #variantList::-webkit-scrollbar-thumb {
+        background-color: #cbd5e1;
+        border-radius: 999px;
+      }
+
+      .variant-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
         border-radius: 6px;
-        border: 1px solid #e5e5e5;
+        border: 1px solid #e5e7eb;
+        margin-bottom: 6px;
         background: #fff;
-        font-size: 13px;
-        transition: background 0.15s;
+        transition: background 0.15s, transform 0.15s;
       }
 
-      .variant-btn:hover {
-        background: #f0f5ff;
+      .variant-row:hover {
+        background: #f9fafb;
+        transform: scale(1.01);
       }
 
-      .variant-btn.selected {
-        background: #eef6ff;
+      .variant-row.selected {
         border-color: #2563eb;
+        background: #eef6ff;
       }
 
-      input[type="text"], select {
+      input[type="text"],
+      select {
         width: 100%;
-        padding: 8px 10px;
-        border-radius: 6px;
-        border: 1px solid #ccc;
+        padding: 10px 12px;
+        border-radius: 8px;
+        border: 1px solid #d1d5db;
         font-size: 13px;
-        margin-top: 4px;
-        margin-bottom: 12px;
+        margin-top: 6px;
+        margin-bottom: 16px;
       }
 
       label {
-        font-weight: 500;
+        font-weight: 600;
         font-size: 13px;
+        color: #374151;
       }
 
       #applyBtn {
         width: 100%;
-        padding: 10px 12px;
-        background: #10b981;
+        padding: 12px;
+        background: #2563eb;
         color: #fff;
-        font-weight: 500;
+        font-weight: 600;
         font-size: 14px;
-        border-radius: 6px;
-        margin-top: 8px;
+        border-radius: 8px;
+        margin-top: 10px;
         transition: background 0.2s;
       }
 
       #applyBtn:hover {
-        background: #0f9e6e;
+        background: #1d4ed8;
       }
 
       .info-text {
-        color: #888;
+        color: #6b7280;
         font-size: 12px;
         margin-top: 6px;
       }
 
       #searchWrapper {
-        margin-bottom: 8px;
+        margin-bottom: 10px;
+      }
+
+      .sticky-footer {
+        position: sticky;
+        bottom: 0;
+        background: linear-gradient(180deg, #f9fafb 20%, #fff 100%);
+        padding-top: 10px;
       }
     </style>
   </head>
   <body>
     <h3>TempliPilot</h3>
-    <p>Select a component set on canvas, pick a variant, then apply it to your template frame.</p>
+    <p>Pick a component set, select your variants, and apply them to your template.</p>
 
     <button id="loadSetBtn">🔄 Load Selected Component Set</button>
 
-    <div id="variantWrap">
-      <details id="variantAcc" open>
-        <summary style="font-weight:600; cursor:pointer;">
-          Variants <span id="count" class="info-text"></span>
-        </summary>
-        <div id="variantContent" style="margin-top:8px;">
-          <div id="searchWrapper">
-            <input id="search" type="text" placeholder="Search variants..." />
-          </div>
-          <div id="variantList">No variants loaded.</div>
-          <div id="selectedSummary" class="info-text" style="margin-top:8px;"></div>
-        </div>
-      </details>
+    <div id="variantCard">
+      <label>Variants <span id="count" class="info-text"></span></label>
+      <div id="searchWrapper">
+        <input id="search" type="text" placeholder="Search variants..." />
+      </div>
+      <div id="variantList">No variants loaded.</div>
+      <div id="selectedSummary" class="info-text"></div>
     </div>
 
     <label for="prefix">Prefix:</label>
@@ -152,57 +177,75 @@
     <label for="cryptoName">Crypto Name:</label>
     <input id="cryptoName" type="text" placeholder="auto from variant" readonly />
 
-    <button id="applyBtn">Apply to Selected Template</button>
+    <div class="sticky-footer">
+      <button id="applyBtn">Apply to Selected Template</button>
+    </div>
 
     <script>
-      let selectedVariantId = null;
-      let inferredCryptoName = '';
       let allVariants = [];
       let selectedVariantIds = [];
       let selectedCryptoNames = [];
 
-      const loadBtn = document.getElementById('loadSetBtn');
-      const search = document.getElementById('search');
-      const variantList = document.getElementById('variantList');
-      const countEl = document.getElementById('count');
-      const dropdownBtn = document.getElementById('variantDropdownBtn');
-      const panel = document.getElementById('variantPanel');
+      const loadBtn = document.getElementById("loadSetBtn");
+      const search = document.getElementById("search");
+      const variantList = document.getElementById("variantList");
+      const countEl = document.getElementById("count");
+      const cryptoInput = document.getElementById("cryptoName");
 
       const inferCryptoFromVariantName = (name) => {
-        const firstPair = String(name).split(',')[0];
-        const eqIdx = firstPair.indexOf('=');
+        const firstPair = String(name).split(",")[0];
+        const eqIdx = firstPair.indexOf("=");
         return eqIdx >= 0 ? firstPair.slice(eqIdx + 1).trim() : firstPair.trim();
       };
 
+      const updateCryptoField = () => {
+        if (selectedCryptoNames.length === 0) {
+          cryptoInput.value = "";
+        } else if (selectedCryptoNames.length === 1) {
+          cryptoInput.value = selectedCryptoNames[0];
+        } else {
+          cryptoInput.value = `${selectedCryptoNames.length} cryptos selected`;
+        }
+      };
+
       const renderSelectedSummary = () => {
-        const sumEl = document.getElementById('selectedSummary');
+        const sumEl = document.getElementById("selectedSummary");
         if (!selectedVariantIds.length) {
-          sumEl.innerHTML = 'Selected: 0';
+          sumEl.innerHTML = "Selected: 0";
           return;
         }
-        const chips = selectedCryptoNames.map((n, i) => `<span style="display:inline-block; background:#eee; border:1px solid #ddd; padding:2px 6px; border-radius:999px; margin:2px; font-size:12px;">${i+1}. ${n}</span>`).join('');
+        const chips = selectedCryptoNames
+          .map(
+            (n, i) =>
+              `<span style="display:inline-block; background:#e5e7eb; border:1px solid #d1d5db; padding:2px 6px; border-radius:999px; margin:2px; font-size:12px;">${n}</span>`
+          )
+          .join("");
         sumEl.innerHTML = `Selected: <b>${selectedVariantIds.length}</b> ${chips}`;
       };
 
       const renderVariants = () => {
         const q = search.value.trim().toLowerCase();
         const filtered = allVariants
-          .slice().reverse() // LIFO
-          .filter(v => !q || v.name.toLowerCase().includes(q));
+          .slice()
+          .reverse()
+          .filter((v) => !q || v.name.toLowerCase().includes(q));
 
-        countEl.textContent = filtered.length ? `(${filtered.length})` : '';
+        countEl.textContent = filtered.length ? `(${filtered.length})` : "";
+        variantList.innerHTML = "";
 
         if (!filtered.length) {
-          variantList.innerHTML = '<p style="color:#888; margin:8px 0;">No matching variants.</p>';
+          variantList.innerHTML =
+            '<p style="color:#9ca3af; margin:8px 0;">No matching variants.</p>';
           return;
         }
 
-        variantList.innerHTML = '';
-        filtered.forEach(variant => {
-          const row = document.createElement('div');
-          const cb = document.createElement('input');
-          cb.type = 'checkbox';
-          cb.style.marginRight = '8px';
+        filtered.forEach((variant) => {
+          const row = document.createElement("div");
+          row.className = "variant-row";
+          if (selectedVariantIds.includes(variant.id)) row.classList.add("selected");
+
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
           cb.checked = selectedVariantIds.includes(variant.id);
           cb.onchange = () => {
             if (cb.checked) {
@@ -211,10 +254,6 @@
                 const inferred = inferCryptoFromVariantName(variant.name);
                 selectedCryptoNames.push(inferred);
               }
-              selectedVariantId = variant.id;
-              inferredCryptoName = inferCryptoFromVariantName(variant.name);
-              document.getElementById('cryptoName').value = inferredCryptoName;
-              parent.postMessage({ pluginMessage: { type: 'selectVariant', variantId: variant.id, variantName: variant.name } }, '*');
             } else {
               const idx = selectedVariantIds.indexOf(variant.id);
               if (idx !== -1) {
@@ -223,58 +262,73 @@
               }
             }
             renderVariants();
+            updateCryptoField();
             renderSelectedSummary();
           };
-          const btn = document.createElement('button');
-          btn.textContent = variant.name;
-          btn.className = 'variant-btn';
-          if (selectedVariantId === variant.id) btn.classList.add('selected');
-          btn.style.display = 'inline-block';
-          btn.style.width = 'calc(100% - 26px)';
-          btn.style.verticalAlign = 'middle';
-          btn.onclick = () => { cb.checked = !cb.checked; cb.onchange(); };
+
+          const label = document.createElement("span");
+          label.textContent = variant.name;
+          label.style.flex = "1";
+          label.style.fontSize = "13px";
+          label.onclick = () => {
+            cb.checked = !cb.checked;
+            cb.onchange();
+          };
+
           row.appendChild(cb);
-          row.appendChild(btn);
+          row.appendChild(label);
           variantList.appendChild(row);
         });
         renderSelectedSummary();
       };
 
       loadBtn.onclick = () => {
-        variantList.innerHTML = '<p class="info-text">Loading variants from selected component set...</p>';
-        setTimeout(() => {
-          parent.postMessage({ pluginMessage: { type: 'loadSelectedSet' } }, '*');
-        }, 50);
+        loadBtn.classList.add("loading");
+        loadBtn.textContent = "⏳ Loading...";
+        parent.postMessage({ pluginMessage: { type: "loadSelectedSet" } }, "*");
       };
 
       window.onmessage = (event) => {
         const msg = event.data.pluginMessage;
-        if (msg.type === 'componentVariants') {
+        if (msg.type === "componentVariants") {
           if (!msg.variants || msg.variants.length === 0) {
-            variantList.innerHTML = '<p style="color:#b00;">No variants found.</p>';
+            variantList.innerHTML =
+              '<p style="color:#b91c1c;">No variants found.</p>';
+            loadBtn.classList.remove("loading");
+            loadBtn.textContent = "🔄 Load Selected Component Set";
             return;
           }
-          allVariants = msg.variants || [];
+          allVariants = msg.variants;
           renderVariants();
-          // Auto-open the dropdown when variants load so selection is obvious
-          panel.style.display = 'block';
-          countEl.textContent = `(${allVariants.length})`;
-          dropdownBtn.innerText = `Choose variants`;
+          loadBtn.classList.remove("loading");
+          loadBtn.classList.add("loaded");
+          loadBtn.textContent = "✅ Component Set Loaded";
         }
       };
 
-      search.addEventListener('input', () => renderVariants());
+      search.addEventListener("input", () => renderVariants());
 
-      document.getElementById('applyBtn').onclick = () => {
-        const prefixText = document.getElementById('prefix').value;
-        const cryptoName = (document.getElementById('cryptoName').value || inferredCryptoName).trim();
-        const ids = selectedVariantIds.length ? selectedVariantIds : (selectedVariantId ? [selectedVariantId] : []);
-        const cryptoNames = selectedVariantIds.length ? selectedCryptoNames : (selectedVariantId ? [cryptoName] : []);
+      document.getElementById("applyBtn").onclick = () => {
+        const prefixText = document.getElementById("prefix").value;
+        const ids = selectedVariantIds;
+        const cryptoNames = selectedCryptoNames;
+
         if (!ids.length) {
-          alert('Please select at least one variant.');
+          alert("Please select at least one variant.");
           return;
         }
-        parent.postMessage({ pluginMessage: { type: 'applyTemplates', prefixText, cryptoNames, variantIds: ids } }, '*');
+
+        parent.postMessage(
+          {
+            pluginMessage: {
+              type: "applyTemplates",
+              prefixText,
+              cryptoNames,
+              variantIds: ids,
+            },
+          },
+          "*"
+        );
       };
     </script>
   </body>
