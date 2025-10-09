@@ -192,7 +192,7 @@
 
     <input id="customPrefix" type="text" placeholder="Enter custom prefix..." style="display:none; margin-bottom:16px;" />
 
-    <label for="cryptoName">Crypto Name:</label>
+    <label for="cryptoName">Subtitle Name:</label>
     <input id="cryptoName" type="text" placeholder="auto from variant" readonly />
 
     <div class="sticky-footer">
@@ -225,7 +225,7 @@
         } else if (selectedCryptoNames.length === 1) {
           cryptoInput.value = selectedCryptoNames[0];
         } else {
-          cryptoInput.value = `${selectedCryptoNames.length} cryptos selected`;
+          cryptoInput.value = `${selectedCryptoNames.length} variants selected`;
         }
       };
 
