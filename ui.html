@@ -173,7 +173,6 @@
         <input id="search" type="text" placeholder="Search variants..." />
       </div>
 
-      <!-- ✅ Added Select All checkbox -->
       <div class="select-all-row">
         <input type="checkbox" id="selectAllCheckbox" />
         <label for="selectAllCheckbox" style="font-weight:500;">Select / Deselect All</label>
@@ -188,7 +187,10 @@
       <option value="How to buy">How to buy</option>
       <option value="How to mine">How to mine</option>
       <option value="How to stake">How to stake</option>
+      <option value="Others">Others</option>
     </select>
+
+    <input id="customPrefix" type="text" placeholder="Enter custom prefix..." style="display:none; margin-bottom:16px;" />
 
     <label for="cryptoName">Crypto Name:</label>
     <input id="cryptoName" type="text" placeholder="auto from variant" readonly />
@@ -208,6 +210,8 @@
       const countEl = document.getElementById("count");
       const cryptoInput = document.getElementById("cryptoName");
       const selectAllCheckbox = document.getElementById("selectAllCheckbox");
+      const prefixSelect = document.getElementById("prefix");
+      const customPrefixInput = document.getElementById("customPrefix");
 
       const inferCryptoFromVariantName = (name) => {
         const firstPair = String(name).split(",")[0];
@@ -233,7 +237,7 @@
         }
         const chips = selectedCryptoNames
           .map(
-            (n, i) =>
+            (n) =>
               `<span style="display:inline-block; background:#e5e7eb; border:1px solid #d1d5db; padding:2px 6px; border-radius:999px; margin:2px; font-size:12px;">${n}</span>`
           )
           .join("");
@@ -360,8 +364,21 @@
 
       search.addEventListener("input", () => renderVariants());
 
+      // Show/hide custom prefix input
+      prefixSelect.addEventListener("change", () => {
+        if (prefixSelect.value === "Others") {
+          customPrefixInput.style.display = "block";
+        } else {
+          customPrefixInput.style.display = "none";
+        }
+      });
+
       document.getElementById("applyBtn").onclick = () => {
-        const prefixText = document.getElementById("prefix").value;
+        let prefixText = prefixSelect.value;
+        if (prefixText === "Others" && customPrefixInput.value.trim()) {
+          prefixText = customPrefixInput.value.trim();
+        }
+
         const ids = selectedVariantIds;
         const cryptoNames = selectedCryptoNames;
 
@@ -377,6 +394,7 @@
               prefixText,
               cryptoNames,
               variantIds: ids,
+              customPrefix: customPrefixInput.value.trim()
             },
           },
           "*"
