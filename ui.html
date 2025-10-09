@@ -150,6 +150,15 @@
         background: linear-gradient(180deg, #f9fafb 20%, #fff 100%);
         padding-top: 10px;
       }
+
+      .select-all-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 0;
+        border-bottom: 1px solid #e5e7eb;
+        margin-bottom: 6px;
+      }
     </style>
   </head>
   <body>
@@ -163,6 +172,13 @@
       <div id="searchWrapper">
         <input id="search" type="text" placeholder="Search variants..." />
       </div>
+
+      <!-- ✅ Added Select All checkbox -->
+      <div class="select-all-row">
+        <input type="checkbox" id="selectAllCheckbox" />
+        <label for="selectAllCheckbox" style="font-weight:500;">Select / Deselect All</label>
+      </div>
+
       <div id="variantList">No variants loaded.</div>
       <div id="selectedSummary" class="info-text"></div>
     </div>
@@ -191,6 +207,7 @@
       const variantList = document.getElementById("variantList");
       const countEl = document.getElementById("count");
       const cryptoInput = document.getElementById("cryptoName");
+      const selectAllCheckbox = document.getElementById("selectAllCheckbox");
 
       const inferCryptoFromVariantName = (name) => {
         const firstPair = String(name).split(",")[0];
@@ -261,6 +278,7 @@
                 selectedCryptoNames.splice(idx, 1);
               }
             }
+            syncSelectAllState();
             renderVariants();
             updateCryptoField();
             renderSelectedSummary();
@@ -280,7 +298,39 @@
           variantList.appendChild(row);
         });
         renderSelectedSummary();
+        syncSelectAllState();
       };
+
+      const syncSelectAllState = () => {
+        const total = allVariants.length;
+        const selected = selectedVariantIds.length;
+        if (selected === 0) {
+          selectAllCheckbox.checked = false;
+          selectAllCheckbox.indeterminate = false;
+        } else if (selected === total) {
+          selectAllCheckbox.checked = true;
+          selectAllCheckbox.indeterminate = false;
+        } else {
+          selectAllCheckbox.checked = false;
+          selectAllCheckbox.indeterminate = true;
+        }
+      };
+
+      selectAllCheckbox.addEventListener("change", () => {
+        if (!allVariants.length) return;
+        if (selectAllCheckbox.checked) {
+          selectedVariantIds = allVariants.map((v) => v.id);
+          selectedCryptoNames = allVariants.map((v) =>
+            inferCryptoFromVariantName(v.name)
+          );
+        } else {
+          selectedVariantIds = [];
+          selectedCryptoNames = [];
+        }
+        renderVariants();
+        updateCryptoField();
+        renderSelectedSummary();
+      });
 
       loadBtn.onclick = () => {
         loadBtn.classList.add("loading");
@@ -299,6 +349,8 @@
             return;
           }
           allVariants = msg.variants;
+          selectedVariantIds = [];
+          selectedCryptoNames = [];
           renderVariants();
           loadBtn.classList.remove("loading");
           loadBtn.classList.add("loaded");
