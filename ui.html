@@ -4,46 +4,98 @@
     <meta charset="UTF-8" />
     <title>TempliPilot</title>
     <style>
-      body {
-        font-family: "Inter", sans-serif;
+      * {
+        box-sizing: border-box;
+      }
+
+      html, body {
+        height: 100%;
         margin: 0;
-        padding: 20px;
-        width: 480px;
-        background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
-        color: #1f2937;
+        padding: 0;
+        overflow: hidden;
       }
 
-      h3 {
-        margin: 0 0 8px;
-        font-weight: 700;
-        font-size: 18px;
-      }
-
-      p {
-        margin: 0 0 16px;
-        color: #6b7280;
+      body {
+        font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        background: #f5f6f8;
+        color: #111827;
         font-size: 13px;
       }
 
+      /* ── Header ── */
+      .header {
+        background: #fff;
+        border-bottom: 1px solid #e8eaed;
+        padding: 16px 20px 14px;
+      }
+
+      .header-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 4px;
+      }
+
+
+      h3 {
+        margin: 0;
+        font-weight: 700;
+        font-size: 15px;
+        color: #111827;
+        letter-spacing: -0.01em;
+      }
+
+      .subtitle {
+        font-size: 12px;
+        color: #6b7280;
+        margin: 0;
+        line-height: 1.4;
+      }
+
+      /* ── Body scroll area ── */
+      .body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 14px 16px 0;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+
+      .body::-webkit-scrollbar {
+        display: none;
+      }
+
+      /* ── Buttons ── */
       button {
         cursor: pointer;
         border: none;
-        border-radius: 8px;
-        transition: all 0.2s;
         font-family: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        transition: all 0.15s ease;
       }
 
       #loadSetBtn {
-        padding: 10px 14px;
-        background: #2563eb;
-        color: #fff;
-        font-weight: 500;
         width: 100%;
-        margin-bottom: 16px;
+        padding: 9px 14px;
+        background: #111827;
+        color: #fff;
+        border-radius: 8px;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 7px;
+        letter-spacing: 0.01em;
+      }
+
+      #loadSetBtn:hover:not(.loading):not(.loaded) {
+        background: #000;
       }
 
       #loadSetBtn.loading {
@@ -52,150 +104,366 @@
       }
 
       #loadSetBtn.loaded {
-        background: #10b981;
+        background: #059669;
       }
 
-      #variantCard {
+      /* ── Section label ── */
+      .section-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .count-badge {
+        background: #e8eaed;
+        color: #374151;
+        font-size: 10px;
+        font-weight: 600;
+        padding: 1px 7px;
+        border-radius: 999px;
+        text-transform: none;
+        letter-spacing: 0;
+      }
+
+      /* ── Card ── */
+      .card {
         background: #fff;
-        border: 1px solid #e5e7eb;
+        border: 1px solid #e8eaed;
         border-radius: 10px;
-        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-        padding: 12px 14px;
-        margin-bottom: 16px;
+        overflow: hidden;
       }
 
+      /* ── Search ── */
+      .search-wrap {
+        padding: 10px 12px;
+        border-bottom: 1px solid #f0f1f3;
+        position: relative;
+      }
+
+      .search-icon {
+        position: absolute;
+        left: 22px;
+        top: 50%;
+        transform: translateY(-50%);
+        color: #9ca3af;
+        pointer-events: none;
+        font-size: 13px;
+      }
+
+      #search {
+        width: 100%;
+        padding: 7px 10px 7px 30px;
+        border: 1px solid #e8eaed;
+        border-radius: 7px;
+        font-family: inherit;
+        font-size: 13px;
+        color: #111827;
+        background: #f9fafb;
+        outline: none;
+        transition: border-color 0.15s, background 0.15s;
+      }
+
+      #search:focus {
+        border-color: #9ca3af;
+        background: #fff;
+        box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
+      }
+
+      #search::placeholder {
+        color: #b0b7c3;
+      }
+
+      /* ── Select all row ── */
+      .select-all-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 12px;
+        border-bottom: 1px solid #f0f1f3;
+        background: #fafbfc;
+      }
+
+      .select-all-row label {
+        font-size: 12px;
+        font-weight: 500;
+        color: #374151;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      /* ── Variant list ── */
       #variantList {
-        margin-top: 8px;
-        max-height: 280px;
+        max-height: 220px;
         overflow-y: auto;
+        padding: 6px;
       }
 
       #variantList::-webkit-scrollbar {
-        width: 6px;
+        width: 4px;
+      }
+
+      #variantList::-webkit-scrollbar-track {
+        background: transparent;
       }
 
       #variantList::-webkit-scrollbar-thumb {
-        background-color: #cbd5e1;
+        background-color: #d1d5db;
         border-radius: 999px;
       }
 
       .variant-row {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 6px 8px;
+        gap: 9px;
+        padding: 7px 8px;
         border-radius: 6px;
-        border: 1px solid #e5e7eb;
-        margin-bottom: 6px;
-        background: #fff;
-        transition: background 0.15s, transform 0.15s;
+        margin-bottom: 2px;
+        cursor: pointer;
+        transition: background 0.1s;
       }
 
       .variant-row:hover {
-        background: #f9fafb;
-        transform: scale(1.01);
+        background: #f5f6f8;
       }
 
       .variant-row.selected {
-        border-color: #2563eb;
-        background: #eef6ff;
+        background: #f3f4f6;
       }
 
-      input[type="text"],
-      select {
-        width: 100%;
-        padding: 10px 12px;
-        border-radius: 8px;
+      .variant-row.selected .variant-name {
+        color: #111827;
+        font-weight: 500;
+      }
+
+      .variant-name {
+        flex: 1;
+        font-size: 12.5px;
+        color: #1f2937;
+        line-height: 1.3;
+      }
+
+      /* Custom checkboxes */
+      input[type="checkbox"] {
+        width: 15px;
+        height: 15px;
+        accent-color: #111827;
+        flex-shrink: 0;
+        cursor: pointer;
+      }
+
+      /* ── Empty / no variants ── */
+      .empty-state {
+        text-align: center;
+        padding: 28px 16px;
+        color: #9ca3af;
+        font-size: 12.5px;
+        line-height: 1.5;
+      }
+
+      .empty-state-icon {
+        font-size: 22px;
+        margin-bottom: 6px;
+        display: block;
+        opacity: 0.5;
+      }
+
+      /* ── Selected chips ── */
+      #selectedSummary {
+        padding: 8px 12px;
+        border-top: 1px solid #f0f1f3;
+        font-size: 11.5px;
+        color: #6b7280;
+        min-height: 34px;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 3px;
+        line-height: 1.4;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        background: #f3f4f6;
         border: 1px solid #d1d5db;
-        font-size: 13px;
-        margin-top: 6px;
-        margin-bottom: 16px;
+        color: #374151;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 500;
       }
 
-      label {
+      /* ── Form fields ── */
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .field-label {
+        font-size: 11px;
         font-weight: 600;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      select,
+      input[type="text"]:not(#search) {
+        width: 100%;
+        padding: 8px 11px;
+        border: 1px solid #e8eaed;
+        border-radius: 8px;
+        font-family: inherit;
         font-size: 13px;
-        color: #374151;
+        color: #111827;
+        background: #fff;
+        outline: none;
+        transition: border-color 0.15s, box-shadow 0.15s;
+        appearance: none;
+        -webkit-appearance: none;
+      }
+
+      select {
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 11px center;
+        padding-right: 32px;
+      }
+
+      select:focus,
+      input[type="text"]:not(#search):focus {
+        border-color: #9ca3af;
+        box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.06);
+      }
+
+      input[type="text"]:not(#search)::placeholder {
+        color: #b0b7c3;
+      }
+
+      input[type="text"][readonly] {
+        background: #f9fafb;
+        color: #6b7280;
+        cursor: default;
+      }
+
+      /* ── Footer ── */
+      .footer {
+        padding: 12px 16px;
+        background: #fff;
+        border-top: 1px solid #e8eaed;
+        flex-shrink: 0;
       }
 
       #applyBtn {
         width: 100%;
-        padding: 12px;
-        background: #2563eb;
+        padding: 10px 14px;
+        background: #111827;
         color: #fff;
+        font-size: 13.5px;
         font-weight: 600;
-        font-size: 14px;
         border-radius: 8px;
-        margin-top: 10px;
-        transition: background 0.2s;
+        letter-spacing: 0.01em;
+        transition: background 0.15s ease;
       }
 
       #applyBtn:hover {
-        background: #1d4ed8;
+        background: #000;
       }
 
-      .info-text {
-        color: #6b7280;
-        font-size: 12px;
-        margin-top: 6px;
-      }
-
-      #searchWrapper {
-        margin-bottom: 10px;
-      }
-
-      .sticky-footer {
-        position: sticky;
-        bottom: 0;
-        background: linear-gradient(180deg, #f9fafb 20%, #fff 100%);
-        padding-top: 10px;
-      }
-
-      .select-all-row {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        padding: 4px 0;
-        border-bottom: 1px solid #e5e7eb;
-        margin-bottom: 6px;
+      /* ── Divider ── */
+      .divider {
+        height: 1px;
+        background: #f0f1f3;
+        margin: 0 -16px;
       }
     </style>
   </head>
   <body>
-    <h3>TempliPilot</h3>
-    <p>Pick a component set, select your variants, and apply them to your template.</p>
-
-    <button id="loadSetBtn">🔄 Load Selected Component Set</button>
-
-    <div id="variantCard">
-      <label>Variants <span id="count" class="info-text"></span></label>
-      <div id="searchWrapper">
-        <input id="search" type="text" placeholder="Search variants..." />
+    <!-- Header -->
+    <div class="header">
+      <div class="header-title">
+        <h3>TempliPilot</h3>
       </div>
-
-      <div class="select-all-row">
-        <input type="checkbox" id="selectAllCheckbox" />
-        <label for="selectAllCheckbox" style="font-weight:500;">Select / Deselect All</label>
-      </div>
-
-      <div id="variantList">No variants loaded.</div>
-      <div id="selectedSummary" class="info-text"></div>
+      <p class="subtitle">Pick a component set, select variants, and apply to your template.</p>
     </div>
 
-    <label for="prefix">Prefix:</label>
-    <select id="prefix">
-      <option value="How to buy">How to buy</option>
-      <option value="How to mine">How to mine</option>
-      <option value="How to stake">How to stake</option>
-      <option value="Others">Others</option>
-    </select>
+    <!-- Scrollable body -->
+    <div class="body">
 
-    <input id="customPrefix" type="text" placeholder="Enter custom prefix..." style="display:none; margin-bottom:16px;" />
+      <!-- Load button -->
+      <button id="loadSetBtn">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M7 1v6M4 4l3-3 3 3M2 10h10M2 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Load Selected Component Set
+      </button>
 
-    <label for="cryptoName">Subtitle Name:</label>
-    <input id="cryptoName" type="text" placeholder="auto from variant" readonly />
+      <!-- Variants card -->
+      <div>
+        <div class="section-label">
+          Variants
+          <span id="count" class="count-badge" style="display:none;"></span>
+        </div>
+        <div class="card">
+          <!-- Search -->
+          <div class="search-wrap">
+            <span class="search-icon">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="5.5" cy="5.5" r="4" stroke="#9ca3af" stroke-width="1.4"/>
+                <path d="M8.5 8.5L11.5 11.5" stroke="#9ca3af" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <input id="search" type="text" placeholder="Search variants…" />
+          </div>
 
-    <div class="sticky-footer">
+          <!-- Select all -->
+          <div class="select-all-row">
+            <input type="checkbox" id="selectAllCheckbox" />
+            <label for="selectAllCheckbox">Select / Deselect All</label>
+          </div>
+
+          <!-- List -->
+          <div id="variantList">
+            <div class="empty-state">
+              <span class="empty-state-icon">📦</span>
+              No variants loaded.<br>Select a component set above.
+            </div>
+          </div>
+
+          <!-- Selected summary -->
+          <div id="selectedSummary" style="display:none;"></div>
+        </div>
+      </div>
+
+      <!-- Prefix -->
+      <div class="field">
+        <span class="field-label">Prefix</span>
+        <select id="prefix">
+          <option value="How to buy">How to buy</option>
+          <option value="How to mine">How to mine</option>
+          <option value="How to stake">How to stake</option>
+          <option value="Others">Others</option>
+        </select>
+        <input id="customPrefix" type="text" placeholder="Enter custom prefix…" style="display:none;" />
+      </div>
+
+      <!-- Subtitle name -->
+      <div class="field" style="padding-bottom:14px;">
+        <span class="field-label">Subtitle Name</span>
+        <input id="cryptoName" type="text" placeholder="auto from variant" readonly />
+      </div>
+
+    </div>
+
+    <!-- Sticky footer -->
+    <div class="footer">
       <button id="applyBtn">Apply to Selected Template</button>
     </div>
 
@@ -212,6 +480,7 @@
       const selectAllCheckbox = document.getElementById("selectAllCheckbox");
       const prefixSelect = document.getElementById("prefix");
       const customPrefixInput = document.getElementById("customPrefix");
+      const selectedSummary = document.getElementById("selectedSummary");
 
       const inferCryptoFromVariantName = (name) => {
         const firstPair = String(name).split(",")[0];
@@ -230,18 +499,15 @@
       };
 
       const renderSelectedSummary = () => {
-        const sumEl = document.getElementById("selectedSummary");
         if (!selectedVariantIds.length) {
-          sumEl.innerHTML = "Selected: 0";
+          selectedSummary.style.display = "none";
           return;
         }
         const chips = selectedCryptoNames
-          .map(
-            (n) =>
-              `<span style="display:inline-block; background:#e5e7eb; border:1px solid #d1d5db; padding:2px 6px; border-radius:999px; margin:2px; font-size:12px;">${n}</span>`
-          )
+          .map((n) => `<span class="chip">${n}</span>`)
           .join("");
-        sumEl.innerHTML = `Selected: <b>${selectedVariantIds.length}</b> ${chips}`;
+        selectedSummary.innerHTML = `<span style="margin-right:4px;">Selected: <b>${selectedVariantIds.length}</b></span>${chips}`;
+        selectedSummary.style.display = "flex";
       };
 
       const renderVariants = () => {
@@ -251,12 +517,17 @@
           .reverse()
           .filter((v) => !q || v.name.toLowerCase().includes(q));
 
-        countEl.textContent = filtered.length ? `(${filtered.length})` : "";
+        if (filtered.length) {
+          countEl.textContent = filtered.length;
+          countEl.style.display = "inline-block";
+        } else {
+          countEl.style.display = "none";
+        }
+
         variantList.innerHTML = "";
 
         if (!filtered.length) {
-          variantList.innerHTML =
-            '<p style="color:#9ca3af; margin:8px 0;">No matching variants.</p>';
+          variantList.innerHTML = `<div class="empty-state"><span class="empty-state-icon">🔍</span>No matching variants.</div>`;
           return;
         }
 
@@ -289,9 +560,8 @@
           };
 
           const label = document.createElement("span");
+          label.className = "variant-name";
           label.textContent = variant.name;
-          label.style.flex = "1";
-          label.style.fontSize = "13px";
           label.onclick = () => {
             cb.checked = !cb.checked;
             cb.onchange();
@@ -299,6 +569,12 @@
 
           row.appendChild(cb);
           row.appendChild(label);
+          row.onclick = (e) => {
+            if (e.target !== cb) {
+              cb.checked = !cb.checked;
+              cb.onchange();
+            }
+          };
           variantList.appendChild(row);
         });
         renderSelectedSummary();
@@ -338,7 +614,7 @@
 
       loadBtn.onclick = () => {
         loadBtn.classList.add("loading");
-        loadBtn.textContent = "⏳ Loading...";
+        loadBtn.innerHTML = "⏳ Loading…";
         parent.postMessage({ pluginMessage: { type: "loadSelectedSet" } }, "*");
       };
 
@@ -346,10 +622,9 @@
         const msg = event.data.pluginMessage;
         if (msg.type === "componentVariants") {
           if (!msg.variants || msg.variants.length === 0) {
-            variantList.innerHTML =
-              '<p style="color:#b91c1c;">No variants found.</p>';
+            variantList.innerHTML = `<div class="empty-state"><span class="empty-state-icon">⚠️</span>No variants found.</div>`;
             loadBtn.classList.remove("loading");
-            loadBtn.textContent = "🔄 Load Selected Component Set";
+            loadBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7 1v6M4 4l3-3 3 3M2 10h10M2 12.5h10" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg> Load Selected Component Set`;
             return;
           }
           allVariants = msg.variants;
@@ -358,19 +633,14 @@
           renderVariants();
           loadBtn.classList.remove("loading");
           loadBtn.classList.add("loaded");
-          loadBtn.textContent = "✅ Component Set Loaded";
+          loadBtn.innerHTML = "✅ Component Set Loaded";
         }
       };
 
       search.addEventListener("input", () => renderVariants());
 
-      // Show/hide custom prefix input
       prefixSelect.addEventListener("change", () => {
-        if (prefixSelect.value === "Others") {
-          customPrefixInput.style.display = "block";
-        } else {
-          customPrefixInput.style.display = "none";
-        }
+        customPrefixInput.style.display = prefixSelect.value === "Others" ? "block" : "none";
       });
 
       document.getElementById("applyBtn").onclick = () => {
